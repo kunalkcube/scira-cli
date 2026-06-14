@@ -113,7 +113,6 @@ export function useKeyboard(o: KeyboardOptions): void {
   const { sessionsModalOpen, setSessionsModalOpen, sessionsModalIdx, setSessionsModalIdx, sessions, deleteSession, selectedIdx, setSelectedIdx, setHeroHidden, openRun, submitHome } = o.home;
 
   const deleteArmedRef = useRef<number | null>(null);
-  // Quit requires confirmation: first Ctrl+C arms, second within the window quits.
   const quitArmedRef = useRef(false);
   const quitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -168,9 +167,7 @@ export function useKeyboard(o: KeyboardOptions): void {
 
   useInput((char, key) => {
     if (char && (char.includes("[<") || /^\d+;\d+;\d+[Mm]$/u.test(char))) return;
-    // OSC background-color query responses leak as stdin when terminals reply to theme probes.
     if (char && (/\]11;rgb:/u.test(char) || /^11;rgb:/u.test(char))) return;
-    // Quit handling (all screens): Ctrl+C twice (with warning) or Ctrl+D.
     if (key.ctrl && char === "c") {
       if (busy) { stopTurn(); quitArmedRef.current = false; return; }
       if (quitArmedRef.current) { exit(); return; }
@@ -178,7 +175,6 @@ export function useKeyboard(o: KeyboardOptions): void {
       setNotice("Press Ctrl+C again to quit (or Ctrl+D).");
       if (quitTimerRef.current) clearTimeout(quitTimerRef.current);
       quitTimerRef.current = setTimeout(() => { quitArmedRef.current = false; }, 3000);
-      // Don't let the disarm timer keep the process alive after a quit.
       quitTimerRef.current.unref?.();
       return;
     }
@@ -272,7 +268,6 @@ export function useKeyboard(o: KeyboardOptions): void {
       });
       return;
     }
-    // Cancel pendingRerun if user types something other than /rerun
     if (pendingRerun && char && !(inputText + char).trim().startsWith("/rerun")) {
       setPendingRerun(false);
     }

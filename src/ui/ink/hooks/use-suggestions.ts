@@ -51,7 +51,6 @@ export function useSuggestions({ inputText, setInputText, setCursorPos, sessions
     return matches.map(sessionLabel);
   }, [inputText, sessions]);
 
-  // Refresh sessions when typing # if the list is empty
   React.useEffect(() => {
     if (inputText.startsWith("#") && sessions.length === 0) {
       void refreshSessions();

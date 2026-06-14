@@ -12,7 +12,6 @@ export interface ThemeColors {
   text: string;
   textDim: string;
   textInverse: string;
-  /** Typed input foreground — ansi256 for broad terminal compatibility. */
   inputText: string;
   cursorBackground: string;
   cursorForeground: string;
@@ -87,7 +86,6 @@ function readTerminalProfile(): "dark" | "light" | undefined {
   return undefined;
 }
 
-/** Common standalone terminals that default to dark profiles when unset. */
 function readTermProgram(): "dark" | "light" | undefined {
   const program = (process.env.TERM_PROGRAM ?? "").toLowerCase();
   if (!program) return undefined;
@@ -127,7 +125,6 @@ function readEditorColorTheme(): "dark" | "light" | undefined {
       const inferred = inferThemeFromName(theme);
       if (inferred) return inferred;
     } catch {
-      // try next settings file
     }
   }
   return undefined;
@@ -137,7 +134,6 @@ function readSystemAppearance(): "dark" | "light" | undefined {
   if (process.platform === "darwin") {
     try {
       const r = Bun.spawnSync(["defaults", "read", "-g", "AppleInterfaceStyle"], { stdout: "pipe", stderr: "ignore" });
-      // The key is absent (and `defaults` exits non-zero) in light mode.
       return r.stdout.toString().trim() === "Dark" ? "dark" : "light";
     } catch {
       return "light";
@@ -150,7 +146,6 @@ function readSystemAppearance(): "dark" | "light" | undefined {
       if (/dark/i.test(scheme)) return "dark";
       if (/light/i.test(scheme)) return "light";
     } catch {
-      // fall through
     }
     const gtk = process.env.GTK_THEME;
     if (gtk && /dark/i.test(gtk)) return "dark";
@@ -167,15 +162,10 @@ export function detectTerminalTheme(): "dark" | "light" {
     ?? "dark";
 }
 
-/** Input foreground matched to terminal appearance. */
 export function inputForegroundForAppearance(appearance: "dark" | "light"): string {
   return appearance === "dark" ? "ansi256(15)" : "ansi256(0)";
 }
 
-/**
- * Pick colors for rendering. When a locked theme disagrees with the terminal
- * background, follow the terminal so text stays readable.
- */
 export function resolveRenderingAppearance(
   configTheme: Theme,
   terminalAppearance: "dark" | "light",
@@ -194,7 +184,6 @@ export function getTheme(theme: Theme): ThemeColors {
   return getThemeFromResolved(resolved);
 }
 
-/** Poll editor settings + system appearance while theme mode is auto. */
 export function watchAutoThemeChanges(onChange: () => void): () => void {
   const cleanups: Array<() => void> = [];
   onChange();
@@ -204,10 +193,9 @@ export function watchAutoThemeChanges(onChange: () => void): () => void {
       try {
         watchFile(path, { interval: 400 }, onChange);
         cleanups.push(() => {
-          try { unwatchFile(path); } catch { /* file may be gone */ }
+          try { unwatchFile(path); } catch { }
         });
       } catch {
-        // settings file not present yet
       }
     }
   }

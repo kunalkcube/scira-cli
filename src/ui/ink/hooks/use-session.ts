@@ -56,7 +56,6 @@ export function useSession(o: SessionOptions): {
 
   const openRun = useCallback(async (runPath: string, initialQuestion?: string): Promise<OpenRunResult | undefined> => {
     if (runPath !== currentRunPath) {
-      // Honor a plan-mode preference armed from the home screen, then disarm it.
       setPlanMode(pendingPlanModeRef.current);
       setPendingPlanMode(false);
     }
@@ -64,7 +63,6 @@ export function useSession(o: SessionOptions): {
     setInputText("");
     setCursorPos(0);
 
-    // If a background session is already running for this path, reattach to it.
     const live = getSession(runPath);
     if (live) {
       startedRef.current = runPath;

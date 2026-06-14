@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isProcessRunning } from "../utils/process.js";
 
 export type BackgroundTaskStatus = "running" | "exited" | "killed";
 
@@ -39,17 +40,6 @@ function tailText(lines: string[], maxChars = MAX_TAIL_CHARS): string {
   const joined = lines.join("\n");
   if (joined.length <= maxChars) return joined;
   return `…[truncated]\n${joined.slice(-maxChars)}`;
-}
-
-/** Returns true if a process with this pid is still running. */
-function isProcessRunning(pid: number): boolean {
-  if (pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function isValidRecord(t: unknown): t is BackgroundTaskRecord {

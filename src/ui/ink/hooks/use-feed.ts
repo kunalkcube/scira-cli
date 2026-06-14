@@ -14,7 +14,6 @@ export function useFeed(): {
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const feedRef = useRef<FeedItem[]>([]);
 
-  /** Keep feedRef in sync immediately so convo.json saves never read stale React state. */
   const applyFeed = useCallback((update: (current: FeedItem[]) => FeedItem[]) => {
     const next = update(feedRef.current);
     feedRef.current = next;

@@ -67,7 +67,6 @@ export function SciraApp({ runPath: initialRunPath, config: initialConfig, updat
   const planModeRef = useRef(false);
   const [planMode, setPlanModeState] = useState(false);
   const setPlanMode = useCallback((active: boolean) => { planModeRef.current = active; setPlanModeState(active); }, []);
-  // Plan-mode preference armed from the home screen, applied when the next run opens.
   const pendingPlanModeRef = useRef(false);
   const [pendingPlanMode, setPendingPlanModeState] = useState(false);
   const setPendingPlanMode = useCallback((active: boolean) => { pendingPlanModeRef.current = active; setPendingPlanModeState(active); }, []);
@@ -158,7 +157,6 @@ export function SciraApp({ runPath: initialRunPath, config: initialConfig, updat
         setPendingCollapse(new Set());
         return new Set<number>();
       }
-      // Mark done groups for pending collapse, but don't collapse active ones
       setPendingCollapse(new Set(doneGroupKeys));
       return new Set<number>(doneGroupKeys.filter((k) => {
         const group = computeGroups(feed).groups.get(k);
@@ -180,7 +178,6 @@ export function SciraApp({ runPath: initialRunPath, config: initialConfig, updat
     toggleGroup(focusedGroupKey);
   }, [focusedGroupKey, toggleGroup]);
 
-  // Auto-collapse groups when they become inactive if they're in pendingCollapse
   React.useEffect(() => {
     if (pendingCollapse.size === 0) return;
     const { groups } = computeGroups(feed);
@@ -392,10 +389,6 @@ export function SciraApp({ runPath: initialRunPath, config: initialConfig, updat
   const contentRows = Math.max(1, feedRows);
   const maxScrollOffset = Math.max(0, feedLines.length - contentRows);
   wheelStateRef.current = { screen, maxScrollOffset };
-  // scrollOffset < 0 is a sentinel meaning "pin the most recent user message to
-  // the top of the viewport" (with empty space below for the incoming reply).
-  // Once the reply grows past the viewport we fall back to bottom-anchoring so
-  // the streaming output stays visible. Any manual scroll clears the sentinel.
   const pinUserToTop = scrollOffset < 0 && lastUserLineStart >= 0;
   let startIdx: number;
   if (pinUserToTop) {
@@ -437,16 +430,7 @@ export function SciraApp({ runPath: initialRunPath, config: initialConfig, updat
   }
 
   const slicedLines = feedLines.slice(startIdx, startIdx + contentRows);
-  // The feed box is bottom-aligned (justifyContent="flex-end"). When pinning the
-  // user message to the top, pad blank lines below it so short content is pushed
-  // up — the user message sits at the top with empty room below for the reply.
   const blankLine = (k: string) => <Text key={k}> </Text>;
-  // Show an animated loading line whenever the agent is still doing non-text
-  // work (reasoning, tool calls, status) — i.e. the latest feed item isn't the
-  // streamed answer text. It stays pinned below the latest content for the whole
-  // turn, and the phrase rotates slowly so it doesn't feel frozen. The feed box
-  // is bottom-aligned with overflow hidden, so when the timeline is long the
-  // loader stays visible and the oldest lines scroll off the top instead.
   const lastItem = feed[feed.length - 1];
   const showLoader = busy && lastItem !== undefined && lastItem.kind !== "text";
   const phrase = LOADING_PHRASES[Math.floor(frame / 24) % LOADING_PHRASES.length];

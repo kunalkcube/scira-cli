@@ -38,6 +38,7 @@ import { saveGlobalMcpConfig } from "../config/load-config.js";
 import { runOAuthFlow } from "../tools/mcp-oauth.js";
 import { initCommand } from "./commands/init.js";
 import { checkForUpdate, formatUpdateNotice } from "../utils/update-check.js";
+import { checkWatchNotices, commitWatchNotices, formatWatchNotice } from "../utils/watch-notice.js";
 
 // Once per invocation (throttled to a real npm check at most daily): surface an
 // available update. The TUI shows it as an in-app notice; CLI commands print it.
@@ -47,6 +48,12 @@ const argv = process.argv.slice(2);
 const wantsUpdateCheck = !argv.some((a) => ["-v", "--version", "-h", "--help"].includes(a));
 const update = wantsUpdateCheck ? await checkForUpdate(pkgVersion) : null;
 const updateNotice = update ? formatUpdateNotice(update) : undefined;
+// Unread results from background (--background) watches, surfaced as a banner
+// after the command finishes (mirrors the update-notice pattern above). We only
+// advance the read cursor once the banner has actually been printed (in the
+// finally block), so a crash mid-command can't silently mark results read.
+const watch = wantsUpdateCheck ? await checkWatchNotices() : { results: [], nextOffset: 0 };
+const watchNotice = watch.results.length > 0 ? formatWatchNotice(watch.results) : undefined;
 // The TUI renders the notice in-app, so the finally banner would double it up.
 let noticeShownInApp = false;
 
@@ -303,46 +310,62 @@ prog
     console.log(`Removed MCP server "${name}" from ~/.scira/config.json`);
   });
 
+// `watch` has two modes from one command:
+//   foreground (default) — interval loop tied to this terminal, prints diffs.
+//   --background          — persist the watch; the daemon re-runs it on a
+//                           day/weekday/week schedule at --at, even after the
+//                           terminal closes, with a desktop notification and a
+//                           banner on the next CLI invocation.
+// The management subcommands (list/remove/start/stop/status) drive the daemon.
 prog
-  .command("watch <goal>", "monitor a topic by running research on a schedule and diffing reports")
-  .option("--daily", "run once per day (default)")
-  .option("--hourly", "run once per hour")
-  .option("--weekly", "run once per week")
-  .option("--interval", "custom interval in milliseconds")
-  .option("--runs", "stop after N runs (default: run forever)")
-  .action(async (goal: string, opts: {
-    daily?: boolean; hourly?: boolean; weekly?: boolean;
-    interval?: string | number; runs?: string | number;
-  }) => {
-    const config = await loadConfig();
-    const INTERVALS: Record<string, number> = {
-      hourly: 60 * 60 * 1000,
-      daily:  24 * 60 * 60 * 1000,
-      weekly: 7 * 24 * 60 * 60 * 1000,
-    };
-    const intervalMs = opts.interval
-      ? parseInt(String(opts.interval), 10)
-      : opts.hourly  ? INTERVALS.hourly
-      : opts.weekly  ? INTERVALS.weekly
-      : INTERVALS.daily;
-    if (Number.isNaN(intervalMs) || intervalMs < 1000) {
-      throw new Error("Interval must be at least 1000 ms.");
-    }
-    const maxRuns = opts.runs != null ? parseInt(String(opts.runs), 10) : undefined;
-    const { watchLoop } = await import("../watch/runner.js");
-    const controller = new AbortController();
-    process.on("SIGINT",  () => { console.log("\nStopping watch…"); controller.abort(); });
-    process.on("SIGTERM", () => { controller.abort(); });
-    console.log(`Watching: "${goal}"`);
-    console.log(`Interval: ${intervalMs / 1000}s${maxRuns ? ` · max ${maxRuns} runs` : ""}`);
-    console.log("Press Ctrl-C to stop.\n");
-    await watchLoop({
-      goal, intervalMs, maxRuns, config,
-      onRunStart:    (runPath, tick) => { console.log(`\n[tick ${tick + 1}] Starting run → ${runPath}`); },
-      onRunComplete: (runPath, diffText, tick) => { console.log(`[tick ${tick + 1}] Done. Diff:\n${diffText}`); },
-      onError:       (err, tick) => { console.error(`[tick ${tick + 1}] Error: ${err.message}`); },
-    }, controller.signal);
-    console.log("Watch finished.");
+  .command("watch <goal>", "re-run research on a schedule and diff each report (add -b to run in the background)")
+  .option("--hourly", "foreground: run once per hour")
+  .option("--daily", "foreground: run once per day (default)")
+  .option("--weekly", "foreground: run once per week")
+  .option("--interval", "foreground: custom interval in milliseconds")
+  .option("--runs", "foreground: stop after N runs (default: run forever)")
+  .option("-b, --background", "persist as a scheduled watch run by the daemon")
+  .option("--every", "background: frequency — day | weekday | week", "day")
+  .option("--at", "background: time of day to run, HH:MM 24h", "09:00")
+  .option("--name", "background: human-readable label")
+  .action(async (goal: string, opts) => {
+    const { watchCommand } = await import("./commands/watch.js");
+    await watchCommand(goal, opts);
+  });
+
+prog
+  .command("watch list", "list scheduled (background) watches and their next run times")
+  .action(async () => {
+    const { watchList } = await import("./commands/watch.js");
+    await watchList();
+  });
+
+prog
+  .command("watch remove <id>", "remove a scheduled watch by id or name")
+  .action(async (id: string) => {
+    const { watchRemove } = await import("./commands/watch.js");
+    await watchRemove(id);
+  });
+
+prog
+  .command("watch start", "start the background watch scheduler")
+  .action(async () => {
+    const { daemonStart } = await import("./commands/watch.js");
+    await daemonStart();
+  });
+
+prog
+  .command("watch stop", "stop the background watch scheduler")
+  .action(async () => {
+    const { daemonStop } = await import("./commands/watch.js");
+    await daemonStop();
+  });
+
+prog
+  .command("watch status", "show scheduler status and upcoming scheduled watches")
+  .action(async () => {
+    const { daemonStatus } = await import("./commands/watch.js");
+    await daemonStatus();
   });
 
 prog
@@ -531,4 +554,8 @@ try {
   // Reminder after a CLI command finishes. Skipped when the TUI already
   // rendered the notice in-app, so we don't show it twice.
   if (updateNotice && !noticeShownInApp) process.stderr.write(`\n\x1b[2m${updateNotice}\x1b[0m\n`);
+  if (watchNotice) {
+    process.stderr.write(`\n\x1b[36m${watchNotice}\x1b[0m\n`);
+    await commitWatchNotices(watch.nextOffset);
+  }
 }

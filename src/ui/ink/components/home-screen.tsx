@@ -93,8 +93,6 @@ type HomeScreenProps = {
   exit: () => void;
 };
 
-/** Home screen body: branding card, browse modal, notice, and tip line.
- *  Also (re)builds the mouse click/hover row maps as a render side-effect. */
 export function HomeScreen({
   cols, rows, sessions, selectedIdx, hoveredIdx, heroHidden, notice, tipIndex,
   commandMenuHeight, mcpOpen, sessionsModalOpen, sessionsModalIdx, inputText, config, modelName,

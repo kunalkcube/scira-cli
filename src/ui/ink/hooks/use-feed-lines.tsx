@@ -13,11 +13,6 @@ import {
 } from "../lib/tool-result.js";
 import { markdownToSegLines } from "../lib/markdown.js";
 
-// Formatting a tool body (wrapping/parsing the result) is the expensive part of
-// building feed lines. The feed re-renders on every spinner/reasoning tick
-// (~20fps while busy), so without caching a large result would be re-parsed
-// dozens of times a second. Cache by content identity; completed items hit the
-// cache and only the live item (whose result is still growing) recomputes.
 const toolBodyCache = new Map<string, MdSeg[][]>();
 function cachedToolBody(
   themeKey: string, name: string, callId: string, summary: string,
@@ -83,9 +78,6 @@ function renderSegNodes(segs: MdSeg[], theme: ThemeColors, defaultColor: string)
         {s.text}
       </Text>
     );
-    // For URL segments, emit an OSC 8 terminal hyperlink so the terminal itself makes the
-    // text clickable (Cmd/Ctrl-click). fallback={false} keeps the visible text unchanged so
-    // the pre-computed line widths still hold on terminals without hyperlink support.
     return s.url
       ? <Link key={i} url={s.url} fallback={false}>{inner}</Link>
       : React.cloneElement(inner, { key: i });
@@ -97,15 +89,13 @@ export type FeedLinesResult = {
   toggleAtLine: Map<number, string>;
   groupToggleAtLine: Map<number, number>;
   linkAtLine: Map<number, LineLink[]>;
-  /** Line index where the most recent user message begins, or -1 if none. */
   lastUserLineStart: number;
 };
 
 export function useFeedLines(
   feed: FeedItem[],
   innerWidth: number,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  reasoningTick: number,
+  _reasoningTick: number,
   spinnerFrame: number,
   collapsedGroups: ReadonlySet<number>,
   focusedGroupKey: number | null,
@@ -217,9 +207,6 @@ export function useFeedLines(
         const running = fi.status === "running";
         const failed = fi.status === "error";
         const itemId = feedToolItemId(feedIdx, fi.toolCallId);
-        // Route rendering through the Scira-canonical name (Claude/Codex builtins
-        // and `mcp__harness-tools__*` host tools map onto our renderers), but show
-        // the cleaned real name in the header.
         const canon = canonicalToolName(fi.name);
         const shownName = displayToolName(fi.name);
         const collapsible = isCollapsibleToolName(canon) && !running;
@@ -232,9 +219,6 @@ export function useFeedLines(
         const symColor = failed ? theme.error : theme.accentDim;
         const nameColor = running ? theme.text : failed ? theme.error : theme.textDim;
         const panelWidth = innerWidth - 4;
-        // Pass the raw name so dedicated built-in renderers (Edit diff, TodoWrite
-        // checklist, …) can key off it; the formatters canonicalize internally
-        // for the generic path.
         const preview = formatToolResultPreview(fi.name, fi.summary, fi.result, fi.status);
         const bodyLines = cachedToolBody(
           theme.accent, fi.name, fi.toolCallId ?? String(feedIdx), fi.summary,
@@ -343,6 +327,5 @@ export function useFeedLines(
     });
 
     return { lines, toggleAtLine, groupToggleAtLine, linkAtLine, lastUserLineStart };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed, innerWidth, reasoningTick, spinnerFrame, collapsedGroups, focusedGroupKey, itemExpandState, hoveredLineIdx, config, theme]);
+  }, [feed, innerWidth, _reasoningTick, spinnerFrame, collapsedGroups, focusedGroupKey, itemExpandState, hoveredLineIdx, config, theme]);
 }

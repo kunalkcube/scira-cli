@@ -52,13 +52,10 @@ export function useAgentTurn({
     const existing = getSession(runPath);
     if (existing?.busy) return;
     const session = createSession(runPath);
-    // Always re-attach subscriber so follow-up turns have a live listener.
     attachSubscriber(runPath, getSubscriber());
     const controller = new AbortController();
     session.abort = controller;
     setBusy(true);
-    // Pin the just-sent user message to the top of the viewport, leaving room
-    // below for the incoming assistant reply (-1 sentinel; see SciraApp).
     setScrollOffset(-1);
     sessionSetBusy(runPath, true);
     const modelId = config.model;
@@ -76,7 +73,7 @@ export function useAgentTurn({
             );
             const cleanTitle = title.trim().replace(/^["']+|["']+$/gu, "").slice(0, 60);
             if (cleanTitle) await setRunTitle(runPath, cleanTitle);
-          } catch { /* non-fatal */ }
+          } catch { }
         })();
       }
       const onApprovalRequired = (toolName: string, description: string): Promise<boolean> =>
@@ -96,8 +93,6 @@ export function useAgentTurn({
               sessionFinishReasoning(runPath);
               break;
             case "tool-call": {
-              // Stash the raw input (capped) so dedicated tool renderers (diffs,
-              // checklists, …) can reconstruct it from the feed.
               let inputJson: string | undefined;
               try { inputJson = JSON.stringify(part.input)?.slice(0, 32_000); } catch { inputJson = undefined; }
               sessionPushFeed(runPath, { kind: "tool", name: part.toolName, toolCallId: part.toolCallId, summary: summarizeToolInput(part.toolName, part.input), status: "running", input: inputJson });
@@ -144,7 +139,7 @@ export function useAgentTurn({
           turnUsage.input += u.inputTokens ?? 0;
           turnUsage.output += u.outputTokens ?? 0;
           turnUsage.total += u.totalTokens ?? (u.inputTokens ?? 0) + (u.outputTokens ?? 0);
-        } catch { /* usage is best-effort */ }
+        } catch { }
         return result.text;
       };
 
@@ -243,7 +238,7 @@ export function useAgentTurn({
           join(runPath, "convo.json"),
           JSON.stringify({ feed: snapshot, messages: conversationRef.current, usage: aggregateTurns(turnsRef.current) }, null, 2)
         );
-      } catch { /* non-fatal */ }
+      } catch { }
       removeSession(runPath);
       const queued = queuedPromptRef.current;
       if (queued && !controller.signal.aborted) {

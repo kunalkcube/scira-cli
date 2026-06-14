@@ -10,9 +10,7 @@ import {
 
 type ThemeContextValue = {
   colors: ThemeColors;
-  /** Detected terminal background (env/heuristics). */
   terminalAppearance: "dark" | "light";
-  /** Appearance actually used for colors (may override a mismatched config.theme). */
   renderingAppearance: "dark" | "light";
 };
 

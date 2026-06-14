@@ -73,7 +73,6 @@ type InputBarProps = {
 
 export function InputBar({ inputLines, cursorLine, cursorCol, showCursor, approvalPending, busy, frame, boxWidth, modelName, planMode, config }: InputBarProps): React.ReactElement {
   const theme = useTheme();
-  // Plan mode tints the whole input box (unless an approval/busy state takes precedence).
   const borderColor = approvalPending ? theme.warning : busy ? theme.accentDim : planMode ? "cyan" : theme.textDim;
   const promptColor = approvalPending ? theme.warning : busy ? theme.accentDim : planMode ? "cyan" : theme.accent;
   const inputColor = approvalPending ? theme.textDim : theme.inputText;
@@ -320,10 +319,7 @@ export function MenuDialog({ menu, cols, rows, config }: MenuDialogProps): React
   const dialogH = 5 + (menu.loading ? 1 : Math.min(DIALOG_ITEMS, menuFiltered.length) + (menuStart > 0 ? 1 : 0) + (menuFiltered.length - (menuStart + DIALOG_ITEMS) > 0 ? 1 : 0));
   const dialogTop = Math.max(1, Math.floor((rows - dialogH) / 2));
   const bg = theme.userBandBackground ? { backgroundColor: theme.userBandBackground } : {};
-  const innerW = DIALOG_W - 2; // cells between the two border columns
-  // Draw the border as characters inside full-width background lines (like
-  // InputBar). Ink's box border + backgroundColor leaves unfilled gaps, so we
-  // compose each line ourselves: every line is one solid Text spanning DIALOG_W.
+  const innerW = DIALOG_W - 2;
   const line = (key: string, visibleLen: number, content: React.ReactNode): React.ReactElement => (
     <Text key={key} {...bg} wrap="truncate">
       <Text color={theme.accent}>│</Text>
@@ -334,26 +330,23 @@ export function MenuDialog({ menu, cols, rows, config }: MenuDialogProps): React
     </Text>
   );
 
-  // Clip a string to at most `max` display columns (so a row never overruns the
-  // border on narrow terminals — wrap="truncate" would eat the closing │).
   const clip = (s: string, max: number): string => {
     if (max <= 0) return "";
     if (displayWidth(s) <= max) return s;
     let out = "", w = 0;
     for (const ch of s) {
       const cw = displayWidth(ch);
-      if (w + cw > max - 1) break; // leave a column for the ellipsis
+      if (w + cw > max - 1) break;
       out += ch; w += cw;
     }
     return out + "…";
   };
-  const avail = innerW - 1; // usable columns after the leading space
+  const avail = innerW - 1;
 
   const title = menu.type === "model" ? "Select model" : menu.type === "llm" ? "Select LLM provider" : "Select search provider";
   const hint = "↑↓ navigate · ⏎ apply · esc close";
 
   const dialogLines: React.ReactElement[] = [];
-  // Title + hint, dropping/clipping the (secondary) hint when space is tight.
   const titleC = clip(title, avail);
   const hintRoom = avail - displayWidth(titleC) - 2;
   const hintC = hintRoom >= 6 ? clip(hint, hintRoom) : "";

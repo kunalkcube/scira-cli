@@ -128,3 +128,39 @@ export type RunState = {
   updatedAt: number; // ms epoch of last activity (convo.json / report mtime)
   isFull: boolean; // true once the full research harness produced sources/claims
 };
+
+// A scheduled (background) watch: a research goal the daemon re-runs on a
+// schedule. `frequency` selects which days fire — weekly fires on the weekday
+// the watch was created (derived from createdAt) — and `atHHMM` is the
+// local-time trigger. Foreground watches are ephemeral and never persisted here.
+export const SavedWatchSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  goal: z.string(),
+  projectRoot: z.string(), // run context — config + prior reports resolve from here
+  frequency: z.enum(["day", "weekday", "week"]),
+  atHHMM: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
+  createdAt: z.string(),
+  lastRunAt: z.string().nullable().default(null),
+  enabled: z.boolean().default(true)
+});
+
+export type SavedWatch = z.infer<typeof SavedWatchSchema>;
+
+// One execution record per background run, appended to results.jsonl. We store
+// the diff as section counts (not the full text) — the full report lives at
+// runPath — so the unread-results banner needs no string re-parsing.
+export const WatchResultSchema = z.object({
+  id: z.string(),
+  watchId: z.string(),
+  watchName: z.string(),
+  runPath: z.string(),
+  goal: z.string(),
+  added: z.number().int().default(0),
+  removed: z.number().int().default(0),
+  ranAt: z.string(),
+  status: z.enum(["ok", "error"]),
+  errorMessage: z.string().optional()
+});
+
+export type WatchResult = z.infer<typeof WatchResultSchema>;

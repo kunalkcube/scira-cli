@@ -9,6 +9,20 @@ Every release of Scira. Versions follow semantic versioning and publish to npm a
 
 <Step>
 
+### 0.1.9 — June 14, 2026
+
+**Scheduled background research**
+
+- **`watch` can run in the background** — `scira watch "<goal>" -b` saves a topic and re-runs it on a schedule, even after you close the terminal. Until now `watch` only looped in the foreground for as long as the command stayed open. Set the cadence with `--every day|weekday|week` and `--at HH:MM` (your local time), and label it with `--name`.
+- **A scheduler runs the saved watches** — `scira watch start` spawns a background process that wakes once a minute and runs whatever is due; `scira watch stop` and `scira watch status` control and inspect it (status shows uptime, the recent log, and each watch's next run time). Saving a background watch doesn't start the scheduler for you — Scira tells you whether it's running and how to start it.
+- **You hear about changes** — every background run diffs the new report against the previous one, sends a desktop notification with the added/removed section counts, and the next `scira` command prints a short banner of results you haven't seen yet. Results are marked read only once that banner has actually shown, so a crash mid-command won't make you miss one.
+- **Managing watches** — `scira watch list` shows each saved watch and when it next runs; `scira watch remove <id>` deletes one. Saving the same goal, schedule, and project twice reuses the existing watch instead of stacking up duplicates.
+- **Foreground watch is unchanged** — `scira watch "<goal>" --daily|--hourly|--weekly|--interval <ms> [--runs N]` still works exactly as before for monitoring you want to sit and watch live.
+
+</Step>
+
+<Step>
+
 ### 0.1.8 — June 13, 2026
 
 **TUI fixes**

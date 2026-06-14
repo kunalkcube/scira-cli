@@ -55,7 +55,6 @@ export function attachSubscriber(runPath: string, sub: SessionSubscriber): FeedI
 export function detachSubscriber(runPath: string): void {
   const session = sessions.get(runPath);
   if (session) session.subscriber = null;
-  // deliberately NOT aborting — stream keeps running in the background
 }
 
 export function abortSession(runPath: string): void {
@@ -71,7 +70,6 @@ export function removeSession(runPath: string): void {
   sessions.delete(runPath);
 }
 
-/** Merge full tool results from the session buffer into a feed snapshot before persisting. */
 export function mergeFeedToolResults(feed: FeedItem[], buffer: FeedItem[]): FeedItem[] {
   const toolById = new Map<string, Extract<FeedItem, { kind: "tool" }>>();
   for (const item of buffer) {
@@ -102,16 +100,13 @@ export function getSessionFeedBuffer(runPath: string): FeedItem[] {
   return session ? [...session.feedBuffer] : [];
 }
 
-/** Route a feed item to the correct subscriber method and buffer it. */
 export function sessionPushFeed(runPath: string, item: FeedItem): void {
   const session = sessions.get(runPath);
   if (!session) return;
   const sub = session.subscriber;
   if (sub) {
-    // Route to fine-grained helpers for smooth streaming rendering
     if (item.kind === "text") {
       sub.appendText(item.text);
-      // Keep buffer in sync: merge into last text item or push new
       const last = session.feedBuffer.at(-1);
       if (last?.kind === "text") {
         session.feedBuffer[session.feedBuffer.length - 1] = { ...last, text: last.text + item.text };
@@ -145,7 +140,6 @@ export function sessionPushFeed(runPath: string, item: FeedItem): void {
     }
     sub.pushFeed(item);
   }
-  // No subscriber — always buffer
   if (item.kind === "tool" && (item.status === "done" || item.status === "error") && item.toolCallId) {
     const resultText = item.result;
     if (!resultText) return;
@@ -195,8 +189,6 @@ export function sessionSetApproval(runPath: string, pending: ApprovalPending | n
   const session = sessions.get(runPath);
   if (!session) return;
   session.approvalPending = pending;
-  // NOTE: The resolve closure in pending is captured per-promise, so it correctly
-  // resolves even if the subscriber changed (user navigated away and back).
   if (pending) {
     session.subscriber?.onApprovalRequired(pending);
   } else {

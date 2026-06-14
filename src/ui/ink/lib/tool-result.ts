@@ -11,11 +11,8 @@ type XPostGroup = { query?: string; dateRange?: string; posts?: XPost[]; error?:
 
 const HARNESS_TOOL_PREFIX = "mcp__harness-tools__";
 
-/** Map Claude Code / Codex built-in (and harness host) tool names onto Scira's renderers. */
 const CANONICAL_TOOL: Record<string, string> = {
-  // Scira host tools exposed to the CLI
   multiWebSearch: "webSearch",
-  // Claude Code built-ins
   Read: "readFile",
   Write: "writeFile",
   Edit: "editFile",
@@ -29,26 +26,18 @@ const CANONICAL_TOOL: Record<string, string> = {
   TodoWrite: "todo",
   WebFetch: "readUrl",
   WebSearch: "webSearch",
-  // Codex built-ins
   shell: "bash",
 };
 
-/** Strip the harness host-tool MCP prefix so `mcp__harness-tools__readUrl` reads as `readUrl`. */
 export function displayToolName(name: string): string {
   return name.startsWith(HARNESS_TOOL_PREFIX) ? name.slice(HARNESS_TOOL_PREFIX.length) : name;
 }
 
-/**
- * Resolve a harness/CLI tool name to the Scira renderer key. The harness exposes
- * our host tools as `mcp__harness-tools__*` and the CLIs have their own builtin
- * names (Read, Bash, Grep, …); both should render like Scira's equivalents.
- */
 export function canonicalToolName(name: string): string {
   const stripped = displayToolName(name);
   return CANONICAL_TOOL[stripped] ?? stripped;
 }
 
-/** Tools that start collapsed in the timeline (long output). */
 export const DEFAULT_COLLAPSED_TOOLS = new Set([
   "webSearch",
   "multiWebSearch",
@@ -72,8 +61,6 @@ export function isCollapsibleToolName(name: string): boolean {
 }
 
 export function defaultCollapsedToolName(name: string): boolean {
-  // Chrome DevTools MCP tools (prefixed `devtools_`) produce long browser
-  // snapshots/output, so collapse them by default like the built-in tools.
   if (name.startsWith("devtools_")) return true;
   return DEFAULT_COLLAPSED_TOOLS.has(name);
 }
@@ -245,7 +232,6 @@ function formatListSkills(result: string, width: number, theme: ThemeColors): Md
 }
 
 function formatShellOutput(result: string, width: number, theme: ThemeColors): MdSeg[][] {
-  // Codex returns `{ exitCode, output }`; Claude returns the output string directly.
   let text = result;
   const obj = parseObj(result);
   if (obj && typeof obj.output === "string") {
@@ -362,7 +348,6 @@ function formatBody(
   }
 }
 
-/** One-line preview for a collapsed tool header. */
 export function formatToolResultPreview(
   rawName: string,
   inputSummary: string,
@@ -394,7 +379,7 @@ export function formatToolResultPreview(
         const q = queries.length > 0 ? queries.slice(0, 2).join(" · ") + (queries.length > 2 ? ` +${queries.length - 2}` : "") : input;
         return q ? `${q} · ${total} sources` : `${total} sources`;
       }
-    } catch { /* fall through */ }
+    } catch { }
   }
 
   if (name === "xSearch") {
@@ -406,7 +391,7 @@ export function formatToolResultPreview(
         const q = queries.length > 0 ? queries.slice(0, 2).join(" · ") + (queries.length > 2 ? ` +${queries.length - 2}` : "") : input;
         return q ? `${q} · ${total} posts` : `${total} posts`;
       }
-    } catch { /* fall through */ }
+    } catch { }
   }
 
   if (name === "readFile" || name === "readWorkspaceFile") {
@@ -423,8 +408,6 @@ export function formatToolResultPreview(
   return first.length > 140 ? `${first.slice(0, 137)}…` : first;
 }
 
-// --- Dedicated renderers for Claude Code / Codex built-in tools ---
-
 function parseObj(s?: string): Record<string, unknown> | null {
   if (!s) return null;
   try {
@@ -435,7 +418,6 @@ function parseObj(s?: string): Record<string, unknown> | null {
   }
 }
 
-/** Unified-ish diff between two strings: removed lines red, added green, a little context dim. */
 function diffSegLines(oldStr: string, newStr: string, width: number, theme: ThemeColors): MdSeg[][] {
   const parts = diffLines(oldStr ?? "", newStr ?? "");
   const out: MdSeg[][] = [];
@@ -463,7 +445,6 @@ function pathHeader(p: unknown, theme: ThemeColors): MdSeg[] {
   return [seg("path  ", { dim: true, color: theme.textDim }), seg(String(p ?? ""), { color: theme.text })];
 }
 
-/** Edit / MultiEdit → file path + colored diff(s). */
 function formatEditBody(input: Record<string, unknown>, width: number, theme: ThemeColors): MdSeg[][] {
   const lines: MdSeg[][] = [pathHeader(input.file_path ?? input.notebook_path, theme)];
   const edits = Array.isArray(input.edits)
@@ -476,7 +457,6 @@ function formatEditBody(input: Record<string, unknown>, width: number, theme: Th
   return lines;
 }
 
-/** TodoWrite → checklist with status glyphs. */
 function formatTodoBody(input: Record<string, unknown>, width: number, theme: ThemeColors): MdSeg[][] {
   const todos = Array.isArray(input.todos) ? (input.todos as Record<string, unknown>[]) : [];
   if (todos.length === 0) return [[seg("(no todos)", { dim: true, color: theme.textDim })]];
@@ -490,7 +470,6 @@ function formatTodoBody(input: Record<string, unknown>, width: number, theme: Th
   });
 }
 
-/** Write → file path + content preview. */
 function formatWriteBody(input: Record<string, unknown>, width: number, theme: ThemeColors): MdSeg[][] {
   const lines: MdSeg[][] = [pathHeader(input.file_path, theme), blank()];
   const allLines = String(input.content ?? "").split("\n");
@@ -500,7 +479,6 @@ function formatWriteBody(input: Record<string, unknown>, width: number, theme: T
   return lines;
 }
 
-/** WebFetch → url + fetched/answer text. */
 function formatWebFetchBody(input: Record<string, unknown> | null, result: string, width: number, theme: ThemeColors): MdSeg[][] {
   const lines: MdSeg[][] = [];
   const url = input?.url;
@@ -512,7 +490,6 @@ function formatWebFetchBody(input: Record<string, unknown> | null, result: strin
   return lines;
 }
 
-/** Task / Agent (subagent) → description + output. */
 function formatSubagentBody(input: Record<string, unknown> | null, result: string, width: number, theme: ThemeColors): MdSeg[][] {
   const lines: MdSeg[][] = [];
   const desc = input?.description ?? input?.subagent_type;
@@ -524,7 +501,6 @@ function formatSubagentBody(input: Record<string, unknown> | null, result: strin
   return lines;
 }
 
-/** ToolSearch → query + which tool reference it loaded. */
 function formatToolSearchBody(input: Record<string, unknown> | null, result: string, width: number, theme: ThemeColors): MdSeg[][] {
   const lines: MdSeg[][] = [];
   if (input?.query) lines.push([seg("query  ", { dim: true, color: theme.textDim }), seg(String(input.query), { color: theme.text })]);
@@ -534,10 +510,6 @@ function formatToolSearchBody(input: Record<string, unknown> | null, result: str
   return lines;
 }
 
-/**
- * Dedicated body for a Claude Code / Codex built-in tool, keyed by its real
- * (un-prefixed) name. Returns null to fall through to the generic renderer.
- */
 function formatBuiltinBody(real: string, rawInput: string | undefined, result: string, width: number, theme: ThemeColors): MdSeg[][] | null {
   const input = parseObj(rawInput);
   switch (real) {
@@ -560,7 +532,6 @@ function formatBuiltinBody(real: string, rawInput: string | undefined, result: s
   }
 }
 
-/** Codex/Claude file mutation event → a single colored "<event>  <path>" line. */
 function formatFileChangeBody(fc: Record<string, unknown> | null, theme: ThemeColors): MdSeg[][] | null {
   if (!fc) return null;
   const event = String(fc.event ?? "change");
@@ -568,7 +539,6 @@ function formatFileChangeBody(fc: Record<string, unknown> | null, theme: ThemeCo
   return [[seg(`${event}  `, { color }), seg(String(fc.path ?? ""), { color: theme.text })]];
 }
 
-/** Multi-line formatted tool output for the feed panel. */
 export function formatToolResultLines(
   rawName: string,
   inputSummary: string,
@@ -583,16 +553,11 @@ export function formatToolResultLines(
   const real = displayToolName(rawName);
   if (!expanded) return [];
 
-  // Bound the text we lay out per render — a terminal can't show a 1MB result,
-  // and wrapping/parsing that much on every frame is what stalls the renderer.
-  // The full result stays in the stored feed; only what we format is capped.
   const MAX_RENDER = 60_000;
   const result = rawResult && rawResult.length > MAX_RENDER
     ? `${rawResult.slice(0, MAX_RENDER)}\n\n… [${rawResult.length - MAX_RENDER} more chars not shown]`
     : rawResult;
 
-  // Dedicated built-in tool rendering (diffs, checklists, …). Input-driven ones
-  // (Edit, Write, TodoWrite) render even while the tool is still running.
   if (status !== "error") {
     const builtin = formatBuiltinBody(real, rawInput, result ?? "", Math.max(16, contentWidth), theme);
     if (builtin && builtin.length > 0) {
