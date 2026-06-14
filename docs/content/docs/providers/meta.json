@@ -1,4 +1,4 @@
 {
   "title": "Providers",
-  "pages": ["index", "gateway", "xai", "workers-ai", "huggingface"]
+  "pages": ["index", "gateway", "xai", "workers-ai", "huggingface", "claude-code", "codex"]
 }

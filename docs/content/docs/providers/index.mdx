@@ -16,6 +16,17 @@ Scira uses two independent provider slots: one for **LLM calls** (the reasoning 
 
 Each provider page in this section covers credentials, available models, and how to configure it. Start with [Vercel AI Gateway](./gateway) — it gives access to the widest model selection with a single key.
 
+### Local agent runtimes
+
+Two more LLM providers run a local coding agent instead of a plain model:
+
+| Provider | Auth | Default model |
+| --- | --- | --- |
+| [`claude-code`](./claude-code) | `claude login` session (`~/.claude`) | Claude Sonnet 4.6 |
+| [`codex`](./codex) | `codex login` session (`~/.codex`) | GPT-5.5 |
+
+Pick them from `/llm`. They use your existing CLI login — no API key — and drive the [AI SDK harness](https://ai-sdk.dev/v7/docs/ai-sdk-harnesses/overview) on your real files, with Scira's own web search and instructions. Tune effort with `/thinking` (Claude Code) and `/reasoning` (Codex). See [Claude Code](./claude-code) and [Codex](./codex) for setup, or run `scira doctor` to check each runtime is installed and logged in.
+
 ## Search providers
 
 | Provider | Key | Notes |

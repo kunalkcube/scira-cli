@@ -29,8 +29,8 @@ The three commands you need most:
 | `scira show <run-id>` | Print run status and metadata |
 | `scira run <run-id>` | Re-run the research agent on an existing run |
 | `scira verify <run-id>` | Print the claim verification report |
-| `scira export <run-id>` | Export a report (`--format md\|json`, `--output <path>`) |
-| `scira watch <goal>` | Monitor a topic on a schedule |
+| `scira export <run-id>` | Export a report (`--format md\|json\|csv`, `--output <path>`) |
+| `scira watch <goal>` | Re-run research on a schedule and diff each report — add `-b` to run it in the background ([Watch](/docs/watch)) |
 | `scira models` | List available models for the active provider |
 | `scira config` | Print the resolved merged config |
 | `scira mcp …` | Manage MCP servers (see below) |
@@ -48,11 +48,26 @@ The three commands you need most:
 ❯ scira mcp remove  <name>
 ```
 
+### Watch subcommands
+
+```bash
+❯ scira watch "<goal>"                  # foreground loop (--daily by default)
+❯ scira watch "<goal>" -b --every weekday --at 09:00 --name pricing
+❯ scira watch list                      # scheduled watches + next run times
+❯ scira watch remove <id>
+❯ scira watch start                     # start the background scheduler
+❯ scira watch status
+❯ scira watch stop
+```
+
+See [Watch](/docs/watch) for the foreground vs. background modes, the scheduler, and notifications.
+
 ### Export formats
 
 ```bash
 ❯ scira export <run-id> --format md   --output report.md
 ❯ scira export <run-id> --format json --output data.json
+❯ scira export <run-id> --format csv  --output data.csv     # sources + claims
 ```
 
 ---
@@ -77,9 +92,12 @@ Inside the interactive TUI, type `/` to open the command menu. It filters as you
 | `/usage` | Show token usage per model for this session |
 | `/copy` | Copy the last answer (or report) to the clipboard |
 | `/model` | Open the model selector |
-| `/llm` | Switch the LLM provider |
+| `/llm` | Switch the LLM provider (gateway, xAI, Workers AI, Claude Code, Codex) |
 | `/provider` | Open the search provider selector |
+| `/thinking <mode>` | Claude Code thinking: `off`, `on`, or `adaptive` |
+| `/reasoning <level>` | Codex reasoning effort: `low`, `medium`, or `high` |
 | `/theme <mode>` | Set the theme: `dark`, `light`, or `auto` |
+| `/links <mode>` | Link opens: `always` or `ask` |
 | `/key <NAME> <value>` | Save a key to `~/.scira/.env` |
 | `/keys` | API key status and signup links |
 | `/mcp` | Manage MCP servers |
@@ -117,6 +135,14 @@ For the full interface — file mentions, session references, and tool-output na
 ```bash
 ❯ scira list
 ❯ scira resume <run-id> --tui
+```
+
+**Track a topic in the background every weekday morning:**
+
+```bash
+❯ scira watch "frontier model releases this week" -b --every weekday --at 08:30
+❯ scira watch start
+❯ scira watch status
 ```
 
 **Add an Exa MCP server and verify it loaded:**
